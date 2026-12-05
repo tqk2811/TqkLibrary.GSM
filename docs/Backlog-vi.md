@@ -50,3 +50,10 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vị trí**: `.github/workflows/test.yml:22-30`, `TqkLibrary.GSM/AtClient/AtClientLoopReadLine.cs:122-125`.
 - **Vì sao**: các lỗi parse ở trên không có test chặn hồi quy; nên dùng `InternalsVisibleTo` thay cho `#if DEBUG public`.
 - **Ngày ghi**: 2026-11-30
+
+### [Thấp] `DateTimeToBuffer` lấy `BaseUtcOffset`, bỏ qua giờ mùa hè
+
+- **Vấn đề**: múi giờ ghi vào SCTS là `timeZoneInfo.BaseUtcOffset`, không phải `GetUtcOffset(dateTime)`.
+- **Vị trí**: `TqkLibrary.GSM.PDU/ServiceCentreTimeStamp.cs` hàm `DateTimeToBuffer`.
+- **Vì sao**: thời điểm rơi vào DST bị lệch 1 giờ khi giải mã lại. Chưa sửa vì đổi kết quả của hàm public và test round-trip hiện dựa vào `DateTime.Now`.
+- **Ngày ghi**: 2026-12-06
