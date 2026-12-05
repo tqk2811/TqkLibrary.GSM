@@ -23,13 +23,6 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vì sao**: toàn bộ việc đọc cổng nằm trong một vòng `ReadData`; modem không gửi dòng dữ liệu, hoặc người dùng quên dispose `DataStream`, là mọi lệnh sau đều timeout.
 - **Ngày ghi**: 2026-11-30
 
-### [Vừa] Các hàm đọc stream lặp vô hạn khi `Read` trả 0 (EOF)
-
-- **Vấn đề**: `Utils.Read(Stream,int)`, `Utils.ReadToAsync(Stream,byte[])` và `DataStream.DownloadAsync` cộng dồn số byte đọc được mà không kiểm `0`.
-- **Vị trí**: `TqkLibrary.GSM/Utils.cs:59-68`, `TqkLibrary.GSM/Utils.cs:199-233`, `TqkLibrary.GSM/ConnectDataEvent.cs:191-210`.
-- **Vì sao**: stream đóng (cổng bị rút, modem reset) thì vòng lặp quay 100% CPU mãi, không ném lỗi.
-- **Ngày ghi**: 2026-11-30
-
 ### [Vừa] Finalizer gọi `Dispose` lên object managed khác
 
 - **Vấn đề**: `~AtClientLoopReadLine()` gọi `Dispose(false)` nhưng `Dispose(bool)` vẫn `_serialPort.Dispose()` bất kể `disposing`; `~GsmClient()` tương tự gọi `atClient.Dispose()`.

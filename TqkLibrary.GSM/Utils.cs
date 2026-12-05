@@ -62,7 +62,9 @@
             int byteRead = 0;
             while (byteRead != length)
             {
-                byteRead += ms.Read(reult, byteRead, length - byteRead);
+                int read = ms.Read(reult, byteRead, length - byteRead);
+                if (read <= 0) throw new EndOfStreamException();
+                byteRead += read;
             }
             return reult;
         }
@@ -212,6 +214,7 @@
                 }
 
                 int byte_read = await stream.ReadAsync(buffer, offset, offset == 0 ? value.Length : 1, cancellationToken);
+                if (byte_read <= 0) throw new EndOfStreamException();
                 offset += byte_read;
                 if (offset < value.Length) continue;
 

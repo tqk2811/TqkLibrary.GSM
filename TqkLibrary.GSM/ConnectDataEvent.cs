@@ -198,6 +198,7 @@ namespace TqkLibrary.GSM
                     while (offset < buffer.Length)
                     {
                         int byteRead = await this.ReadAsync(buffer, offset, buffer.Length - offset, cancellationToken);
+                        if (byteRead <= 0) throw new EndOfStreamException();
                         offset += byteRead;
                         _logCallback?.Invoke($"DataStream_ReadAsync({byteRead},{offset}/{size})");
                     }
