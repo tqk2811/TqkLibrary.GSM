@@ -180,6 +180,11 @@ namespace TqkLibrary.GSM.PDU
 
             switch (PduHeader.ValidityPeriodFormat)
             {
+                //SMS-SUBMIT with TP-VPF = 00: TP-VP is absent, nothing to write
+                //(SMS-DELIVER also reads 00 in these bits and must still write TP-SCTS below)
+                case ValidityPeriodFormat.NotPresent when PduHeader.Type == PduType.SmsSubmit:
+                    break;
+
                 case ValidityPeriodFormat.NotPresent:
                 case ValidityPeriodFormat.PresentAndSemiOctetRepresented:
                     if (ServiceCentreTimeStamp is null)

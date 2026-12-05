@@ -53,6 +53,17 @@ namespace TqkLibrary.GSM.Test.PDU
         }
 
         [TestMethod]
+        public void GetBytes_SubmitWithValidityPeriodNotPresent_WritesNoVpOrScts()
+        {
+            Pdu pdu = Pdu.Create("0381111111", "abcdefgh").Single();
+            int lengthWithVp = ((byte[])pdu).Length;
+            pdu.PduHeader.ValidityPeriodFormat = ValidityPeriodFormat.NotPresent;
+            byte[] bytes = (byte[])pdu;
+            Assert.AreEqual(lengthWithVp - 1, bytes.Length);// only the 1-octet relative TP-VP is dropped
+            Assert.AreEqual(8, bytes[UdlIndex - 1]);
+        }
+
+        [TestMethod]
         public void Create_7Bit_Concatenated_UdlIncludesUdhAndFillBits()
         {
             string message = string.Concat(Enumerable.Range(0, 200).Select(x => (char)('a' + x % 26)));

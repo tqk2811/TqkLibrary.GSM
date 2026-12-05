@@ -44,13 +44,6 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vì sao**: số septet yêu cầu lớn hơn thực tế; hiện được che nhờ `decompress` chỉ trả phần đọc được, nhưng có thể sinh thêm ký tự rác cuối tin khi bit dư đủ 7.
 - **Ngày ghi**: 2026-12-06
 
-### [Thấp] `Pdu.GetBytes` ghi TP-SCTS khi `ValidityPeriodFormat.NotPresent`
-
-- **Vấn đề**: nhánh `NotPresent` dùng chung với `PresentAndSemiOctetRepresented`, ghi 7 octet thời gian dù TP-VP không có mặt.
-- **Vị trí**: `TqkLibrary.GSM.PDU/Pdu.cs` hàm `GetBytes` (`case ValidityPeriodFormat.NotPresent`).
-- **Vì sao**: PDU SMS-SUBMIT tạo với VP không có mặt sẽ dư 7 octet, modem từ chối. `Create` hiện luôn dùng VP dạng số nguyên nên chưa gặp.
-- **Ngày ghi**: 2026-12-06
-
 ### [Thấp] Project test không build nên CI chỉ build, không chạy test
 
 - **Vấn đề**: `.github/workflows/test.yml` ghi rõ `TqkLibrary.GSM.Test` không biên dịch được trên master (gọi `_ParseLine` chỉ public ở DEBUG), nên CI chỉ chạy `dotnet build`.
