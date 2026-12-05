@@ -141,6 +141,17 @@ namespace TqkLibrary.GSM.PDU
         }
 
         public static explicit operator byte[](Pdu pdu) => pdu.GetBytes().ToArray();
+
+        /// <summary>
+        /// PDU as uppercase hex for AT+CMGS in PDU mode (3GPP TS 27.005 3.5.1).
+        /// <paramref name="tpduLength"/> is the TPDU octet count, excluding the SMSC part (length octet + address).
+        /// </summary>
+        internal string ToPduModeHex(out int tpduLength)
+        {
+            byte[] bytes = GetBytes().ToArray();
+            tpduLength = bytes.Length - 1 - bytes[0];
+            return BitConverter.ToString(bytes).Replace("-", string.Empty);
+        }
         IEnumerable<byte> GetBytes()
         {
             yield return SmscByteLength;

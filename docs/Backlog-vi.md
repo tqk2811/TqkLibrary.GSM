@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 
-### [Cao] CMGS ở PDU mode ghi byte nhị phân thay vì chuỗi hex, và độ dài tính cả SMSC
-
-- **Vấn đề**: ở `MessageFormat.PduMode`, `dataWrite = (byte[])pdu` là byte thô của PDU rồi ghi thẳng vào stream sau dấu `> `; tham số độ dài truyền cho `AT+CMGS=` là `dataWrite.Length` (tính cả octet độ dài SMSC + số SMSC).
-- **Vị trí**: `TqkLibrary.GSM.Extended/CMGS.cs:64-69`, `TqkLibrary.GSM.PDU/Pdu.cs:143-160`.
-- **Vì sao**: theo 3GPP TS 27.005, PDU mode phải gửi PDU dưới dạng chuỗi hex ASCII, và `<length>` là số octet TPDU KHÔNG tính phần SMSC. Gửi byte thô (có thể chứa 0x1A/0x1B) làm modem hiểu nhầm Ctrl+Z/ESC hoặc trả `+CMS ERROR`, gửi SMS PDU (tin Unicode/tin dài) hỏng. Chính comment trong `Pdu.cs:316-325` cũng ghi PDU dạng hex.
-- **Ngày ghi**: 2026-11-30
-
 ### [Vừa] Handler `OnPromptEvent` của CMGS là `async void`, ngoại lệ làm sập process
 
 - **Vấn đề**: `Action<PromptEvent> action = async (PromptEvent promptEvent) => { using Stream stream = promptEvent.GetStream(); ... }` là lambda `async void`. `GetStream()` ném `InvalidOperationException` nếu subscriber khác đã lấy stream; `WriteAsync` có thể ném `IOException` khi rút cổng.
@@ -50,6 +43,27 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vị trí**: `TqkLibrary.GSM.Extended/Advances/CMTMessage.cs:100-117`.
 - **Vì sao**: tin thiếu phần nằm mãi trong bộ nhớ; hai người gửi trùng số tham chiếu bị ghép lẫn; phần lặp làm ghép thiếu nội dung.
 - **Ngày ghi**: 2026-11-30
+
+### [Vừa] `Pdu.Create` mã hoá 7-bit bằng ASCII chứ không theo bảng GSM 03.38
+
+- **Vấn đề**: chọn UCS2 khi có ký tự `> 128`, còn lại lấy `Encoding.ASCII.GetBytes` làm septet. Ký tự ASCII khác mã trong bảng GSM mặc định (`@`, `$`, `_`, `[`, `]`, `{`, `}`, `\`, `~`, `^`, `|`, `` ` ``) bị gửi sai, và ký tự trong khoảng 0x80 (vd `£`, `é`) cũng không được ánh xạ.
+- **Vị trí**: `TqkLibrary.GSM.PDU/Pdu.cs:254-257`, nhánh 7-bit gọi `_PackSeptets` trong `Create`.
+- **Vì sao**: người nhận thấy ký tự khác với ký tự đã gửi; ký tự trong bảng mở rộng (escape 0x1B) còn chiếm 2 septet nên số ký tự mỗi phần cũng phải tính lại.
+- **Ngày ghi**: 2026-12-06
+
+### [Thấp] Giải mã nội dung 7-bit có UDH tính độ dài text bằng `UDL - số octet UDH`
+
+- **Vấn đề**: `Message.Content` truyền `UserDataLength - UDH.GetData().Count()` làm số septet, nhưng UDL 7-bit tính bằng septet (gồm UDH + fill), số septet text đúng là `UDL - ((UDHL+1)*8 + fill)/7`. `Pdu._Parse` cũng tính số octet đọc theo công thức gần đúng tương tự.
+- **Vị trí**: `TqkLibrary.GSM.PDU/Message.cs:60-63`, `TqkLibrary.GSM.PDU/Pdu.cs:124-129`.
+- **Vì sao**: số septet yêu cầu lớn hơn thực tế; hiện được che nhờ `decompress` chỉ trả phần đọc được, nhưng có thể sinh thêm ký tự rác cuối tin khi bit dư đủ 7.
+- **Ngày ghi**: 2026-12-06
+
+### [Thấp] `Pdu.GetBytes` ghi TP-SCTS khi `ValidityPeriodFormat.NotPresent`
+
+- **Vấn đề**: nhánh `NotPresent` dùng chung với `PresentAndSemiOctetRepresented`, ghi 7 octet thời gian dù TP-VP không có mặt.
+- **Vị trí**: `TqkLibrary.GSM.PDU/Pdu.cs` hàm `GetBytes` (`case ValidityPeriodFormat.NotPresent`).
+- **Vì sao**: PDU SMS-SUBMIT tạo với VP không có mặt sẽ dư 7 octet, modem từ chối. `Create` hiện luôn dùng VP dạng số nguyên nên chưa gặp.
+- **Ngày ghi**: 2026-12-06
 
 ### [Thấp] Mỗi dòng nhận được đều tạo `Regex` mới, và lớp ký tự `[A-z]` bắt cả ký tự lạ
 

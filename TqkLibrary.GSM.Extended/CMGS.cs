@@ -61,12 +61,14 @@ namespace TqkLibrary.GSM.Extended
                             GsmCommandResult gsmCommandResult = null;
                             foreach (var pdu in pdus)
                             {
-                                dataWrite = (byte[])pdu;
+                                //3GPP TS 27.005: PDU is sent as hex, <length> = TPDU octets without the SMSC part
+                                string pduHex = pdu.ToPduModeHex(out int tpduLength);
+                                dataWrite = Encoding.ASCII.GetBytes(pduHex);
                                 try
                                 {
                                     GsmClient.OnPromptEvent += action;
 
-                                    gsmCommandResult = await base.WriteAsync(cancellationToken, dataWrite.Length);
+                                    gsmCommandResult = await base.WriteAsync(cancellationToken, tpduLength);
                                 }
                                 finally
                                 {

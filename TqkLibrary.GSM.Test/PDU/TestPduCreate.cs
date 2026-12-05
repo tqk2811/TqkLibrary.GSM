@@ -82,6 +82,19 @@ namespace TqkLibrary.GSM.Test.PDU
         }
 
         [TestMethod]
+        public void ToPduModeHex_UppercaseHex_TpduLengthExcludesSmsc()
+        {
+            Pdu pdu = Pdu.Create("0381111111", "hellohello").Single();
+            byte[] bytes = (byte[])pdu;
+            string hex = pdu.ToPduModeHex(out int tpduLength);
+            Assert.AreEqual(bytes.Length * 2, hex.Length);
+            Assert.AreEqual(hex.ToUpperInvariant(), hex);
+            Assert.IsTrue(hex.All(Uri.IsHexDigit));
+            Assert.IsTrue(hex.EndsWith("0AE8329BFD4697D9EC37"));
+            Assert.AreEqual(bytes.Length - 1, tpduLength);// SMSC length octet = 00
+        }
+
+        [TestMethod]
         public void Create_Ucs2_Concatenated_UdlInOctetsIncludesUdh()
         {
             string message = new string('ư', 100);
