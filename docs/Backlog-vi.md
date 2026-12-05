@@ -51,13 +51,6 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vì sao**: PDU SMS-SUBMIT tạo với VP không có mặt sẽ dư 7 octet, modem từ chối. `Create` hiện luôn dùng VP dạng số nguyên nên chưa gặp.
 - **Ngày ghi**: 2026-12-06
 
-### [Thấp] Mỗi dòng nhận được đều tạo `Regex` mới, và lớp ký tự `[A-z]` bắt cả ký tự lạ
-
-- **Vấn đề**: `new Regex(...)` hai lần trong `_ParseLine2` cho mỗi dòng; `[A-z0-9]` khớp cả `[ \ ] ^ _` và dấu huyền.
-- **Vị trí**: `TqkLibrary.GSM/AtClient/AtClientLoopReadLine.cs:251`, `:259`.
-- **Vì sao**: tốn CPU/GC vô ích; nên là `static readonly Regex` và dùng `[A-Za-z0-9]`.
-- **Ngày ghi**: 2026-11-30
-
 ### [Thấp] Project test không build nên CI chỉ build, không chạy test
 
 - **Vấn đề**: `.github/workflows/test.yml` ghi rõ `TqkLibrary.GSM.Test` không biên dịch được trên master (gọi `_ParseLine` chỉ public ở DEBUG), nên CI chỉ chạy `dotnet build`.

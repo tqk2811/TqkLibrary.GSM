@@ -7,6 +7,8 @@ namespace TqkLibrary.GSM.AtClient
     /// </summary>
     public class AtClientLoopReadLine : IAtClient
     {
+        static readonly Regex _regexResponseCommand = new Regex("\\+([A-Za-z0-9]+):([\\x01-\\x0D\\x0E-\\x7E]+)$", RegexOptions.Compiled);
+        static readonly Regex _regexCsvPattern = new Regex(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", RegexOptions.Compiled);
         readonly SerialPort _serialPort;
         readonly SynchronizationContext _synchronizationContext;
         /// <summary>
@@ -243,19 +245,16 @@ namespace TqkLibrary.GSM.AtClient
             else
             {
                 //regex +ABC: data,data2,data3
-                Regex regex_responseCommand = new Regex("\\+([A-z0-9]+):([\\x01-\\x0D\\x0E-\\x7E]+)$");
-                Match match = regex_responseCommand.Match(line);
+                Match match = _regexResponseCommand.Match(line);
                 if (match.Success)
                 {
                     string command = match.Groups[1].Value.Trim();
                     string args = match.Groups[2].Value.Trim();
                     _WriteReceivedLog(line);
-
-                    Regex regex_csv_pattern = new Regex(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
                     if (args.StartsWith("(") && args.EndsWith(")"))//this is Test
                     {
                         string[] options_split = Regex.Split(args.Substring(1, args.Length - 2), "\\),\\(");
-                        _BodyInvokeAndPrint(new GsmCommandResponse(command, options_split.Select(x => regex_csv_pattern.Split(x)).ToList()));
+                        _BodyInvokeAndPrint(new GsmCommandResponse(command, options_split.Select(x => _regexCsvPattern.Split(x)).ToList()));
                         return;
                     }
                     else
@@ -268,7 +267,7 @@ namespace TqkLibrary.GSM.AtClient
                                 break;
                         }
 
-                        string[] args_split = regex_csv_pattern.Split(args);
+                        string[] args_split = _regexCsvPattern.Split(args);
                         _BodyInvokeAndPrint(new GsmCommandResponse(command, args_split, data));
                         return;
                     }
