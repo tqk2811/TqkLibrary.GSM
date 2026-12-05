@@ -304,7 +304,22 @@ namespace TqkLibrary.GSM.PDU
                     };
                 }
 
-                pdu.Data = encodeDecode.Encode(msgs[i]);
+                //TP-UDL (3GPP TS 23.040 9.2.3.16): GSM 7-bit => septets (UDH + fill bits included), 8-bit/UCS2 => octets (UDH included)
+                int udhOctets = pdu.PduHeader.IsUserDataHeaderIndicator ? pdu.UserDataHeaderIndicator.UDHLength + 1 : 0;
+                if (isUnicode)
+                {
+                    byte[] data = encodeDecode.Encode(msgs[i]);
+                    pdu.Data = data;
+                    pdu.UserDataLength = (byte)(udhOctets + data.Length);
+                }
+                else
+                {
+                    //fill bits so the text starts on a septet boundary after the UDH
+                    int fillBits = udhOctets == 0 ? 0 : pdu.UserDataHeaderIndicator.Padding;
+                    byte[] septets = Encoding.ASCII.GetBytes(msgs[i]);
+                    pdu.Data = _PackSeptets(septets, fillBits);
+                    pdu.UserDataLength = (byte)((udhOctets * 8 + fillBits) / 7 + septets.Length);
+                }
 
 #if DEBUG
                 //https://www.smsdeliverer.com/online-sms-pdu-encoder.aspx Validity period (hours):	 2
@@ -327,6 +342,27 @@ namespace TqkLibrary.GSM.PDU
 #endif
                 yield return pdu;
             }
+        }
+
+        /// <summary>
+        /// Pack GSM 7-bit septets, starting after <paramref name="fillBits"/> fill bits (LSB first).
+        /// Output length is exactly ceil((fillBits + septets * 7) / 8) octets.
+        /// </summary>
+        static byte[] _PackSeptets(byte[] septets, int fillBits)
+        {
+            byte[] result = new byte[(fillBits + septets.Length * 7 + 7) / 8];
+            int bit = fillBits;
+            foreach (byte septet in septets)
+            {
+                int value = septet & 0x7F;
+                int index = bit / 8;
+                int offset = bit % 8;
+                result[index] |= (byte)(value << offset);
+                if (offset > 1)
+                    result[index + 1] |= (byte)(value >> (8 - offset));
+                bit += 7;
+            }
+            return result;
         }
     }
 }
