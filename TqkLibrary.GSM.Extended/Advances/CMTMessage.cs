@@ -47,7 +47,8 @@ namespace TqkLibrary.GSM.Extended.Advances
         /// 
         /// </summary>
         public event Action<ISms> OnSmsReceived;
-        readonly Dictionary<UInt16, List<Message>> pdu_cache = new Dictionary<UInt16, List<Message>>();
+        //key: sender + reference number + total parts, so two senders reusing a reference number do not get merged
+        readonly Dictionary<(string Sender, UInt16 Reference, byte Total), List<Message>> pdu_cache = new Dictionary<(string Sender, UInt16 Reference, byte Total), List<Message>>();
         readonly AsyncLock asyncLock = new AsyncLock();
         /// <summary>
         /// 
@@ -102,19 +103,19 @@ namespace TqkLibrary.GSM.Extended.Advances
                                 using (await asyncLock.LockAsync().ConfigureAwait(false))
                                 {
                                     IConcatenatedSms concatenatedSms = pdu.UserDataHeaderIndicator.UserData as IConcatenatedSms;
-                                    if (pdu_cache.ContainsKey(concatenatedSms.CSMSReferenceNumber))
+                                    var key = (message.SenderNumber, concatenatedSms.CSMSReferenceNumber, concatenatedSms.TotalNumberOfParts);
+                                    if (!pdu_cache.TryGetValue(key, out List<Message> parts))
                                     {
-                                        pdu_cache[concatenatedSms.CSMSReferenceNumber].Add(message);
-                                        if (pdu_cache[concatenatedSms.CSMSReferenceNumber].Count == concatenatedSms.TotalNumberOfParts)
-                                        {
-                                            SmsPdu smsPdu = new SmsPdu(pdu_cache[concatenatedSms.CSMSReferenceNumber]);
-                                            pdu_cache.Remove(concatenatedSms.CSMSReferenceNumber);
-                                            OnSmsReceived?.Invoke(smsPdu);
-                                        }
+                                        parts = new List<Message>();
+                                        pdu_cache[key] = parts;
                                     }
-                                    else
+                                    //a re-delivered part must not be counted twice
+                                    if (!parts.Any(x => x.SplitIndex == message.SplitIndex))
+                                        parts.Add(message);
+                                    if (parts.Count == concatenatedSms.TotalNumberOfParts)
                                     {
-                                        pdu_cache[concatenatedSms.CSMSReferenceNumber] = new List<Message>() { message };
+                                        pdu_cache.Remove(key);
+                                        OnSmsReceived?.Invoke(new SmsPdu(parts));
                                     }
                                 }
                             }

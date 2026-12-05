@@ -23,11 +23,11 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vì sao**: người gọi muốn dùng lại `IAtClient` sau khi bỏ `GsmClient` thì bị đóng cổng. Sửa cần thêm tham số `leaveOpen`/`ownsAtClient` vào constructor (đổi API công khai) nên chờ user quyết.
 - **Ngày ghi**: 2026-11-30
 
-### [Vừa] Cache ghép SMS nhiều phần không bao giờ hết hạn và khoá chỉ theo số tham chiếu
+### [Thấp] Cache ghép SMS nhiều phần không bao giờ hết hạn
 
-- **Vấn đề**: `pdu_cache` khoá theo `CSMSReferenceNumber` (8/16 bit), không kèm số người gửi, không có thời hạn; phần bị lặp cũng được `Add` và đếm vào `Count == TotalNumberOfParts`.
-- **Vị trí**: `TqkLibrary.GSM.Extended/Advances/CMTMessage.cs:100-117`.
-- **Vì sao**: tin thiếu phần nằm mãi trong bộ nhớ; hai người gửi trùng số tham chiếu bị ghép lẫn; phần lặp làm ghép thiếu nội dung.
+- **Vấn đề**: `pdu_cache` không có thời hạn; tin thiếu phần (mất một phần trên mạng) nằm mãi trong bộ nhớ. Phần khoá theo người gửi và chống đếm trùng phần đã sửa ở nhánh `fix/backlog-bugs`.
+- **Vị trí**: `TqkLibrary.GSM.Extended/Advances/CMTMessage.cs` (`pdu_cache`).
+- **Vì sao**: rò bộ nhớ chậm với process chạy dài; cần quyết thời hạn (vd 24 h) và có phát tin thiếu phần ra ngoài hay không.
 - **Ngày ghi**: 2026-11-30
 
 ### [Vừa] `Pdu.Create` mã hoá 7-bit bằng ASCII chứ không theo bảng GSM 03.38
