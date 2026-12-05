@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 
-### [Vừa] Handler `OnPromptEvent` của CMGS là `async void`, ngoại lệ làm sập process
-
-- **Vấn đề**: `Action<PromptEvent> action = async (PromptEvent promptEvent) => { using Stream stream = promptEvent.GetStream(); ... }` là lambda `async void`. `GetStream()` ném `InvalidOperationException` nếu subscriber khác đã lấy stream; `WriteAsync` có thể ném `IOException` khi rút cổng.
-- **Vị trí**: `TqkLibrary.GSM.Extended/CMGS.cs:36-47`, `TqkLibrary.GSM/ConnectDataEvent.cs:29-35`.
-- **Vì sao**: ngoại lệ trong `async void` chạy trên ThreadPool (`GsmClient._FirePromptEvent` dùng `ThreadPool.QueueUserWorkItem`) không ai bắt, kết thúc cả process.
-- **Ngày ghi**: 2026-11-30
-
 ### [Vừa] Lệnh timeout xong, OK/ERROR đến muộn bị gán cho lệnh kế tiếp
 
 - **Vấn đề**: `SendCommandAsync` chỉ đợi sự kiện `OK`/`ERROR` chung, không gắn với lệnh nào. Khi lệnh A timeout (`GsmCommandTimeoutException`), lock được nhả; lệnh B gửi ngay sau đó sẽ nhận `OK`/`ERROR` muộn của A và kết thúc sớm với kết quả sai (kèm cả `+XXX:` của A trong `_CommandResponses`).

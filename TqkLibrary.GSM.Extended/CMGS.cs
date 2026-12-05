@@ -33,16 +33,29 @@ namespace TqkLibrary.GSM.Extended
         public async Task<GsmCommandResult> WriteAsync(string destPhoneNumber, string message, CancellationToken cancellationToken = default)
         {
             byte[] dataWrite = null;
+            Exception promptException = null;
+            //handler is async void (runs on ThreadPool): never let an exception escape, it would crash the process
             Action<PromptEvent> action = async (PromptEvent promptEvent) =>
             {
-                using Stream stream = promptEvent.GetStream();
                 try
                 {
-                    await stream.WriteAsync(dataWrite, 0, dataWrite.Length);
+                    using Stream stream = promptEvent.GetStream();
+                    try
+                    {
+                        await stream.WriteAsync(dataWrite, 0, dataWrite.Length);
+                    }
+                    catch (Exception ex)
+                    {
+                        promptException = ex;//record before Ctrl+Z so the command result can not outrun it
+                    }
+                    finally
+                    {
+                        promptEvent.SendCtrlZ();
+                    }
                 }
-                finally
+                catch (Exception ex)
                 {
-                    promptEvent.SendCtrlZ();
+                    promptException ??= ex;
                 }
             };
             MessageFormat? currentMessageFormat = await GsmClient.CMGF().ReadAsync();
@@ -69,6 +82,7 @@ namespace TqkLibrary.GSM.Extended
                                     GsmClient.OnPromptEvent += action;
 
                                     gsmCommandResult = await base.WriteAsync(cancellationToken, tpduLength);
+                                    if (promptException is not null) throw new IOException("Write sms data failed", promptException);
                                 }
                                 finally
                                 {
@@ -91,7 +105,9 @@ namespace TqkLibrary.GSM.Extended
 
                                 GsmClient.OnPromptEvent += action;
 
-                                return await base.WriteAsync(cancellationToken, destPhoneNumber.ToAtString());
+                                GsmCommandResult result = await base.WriteAsync(cancellationToken, destPhoneNumber.ToAtString());
+                                if (promptException is not null) throw new IOException("Write sms data failed", promptException);
+                                return result;
                             }
                             finally
                             {
