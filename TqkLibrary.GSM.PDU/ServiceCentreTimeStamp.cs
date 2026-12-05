@@ -72,12 +72,12 @@
                 timeZoneIsNegative = true;
             }
             int timeInQuad = int.Parse(new string(timeZone.ToString("x2").Reverse().ToArray()));
-            int gmt = timeInQuad * 15 / 60;
+            int offsetMinutes = timeInQuad * 15;//keep :30/:45 offsets
 
             DateTime dateTime = DateTime.ParseExact(
-                $"20{time.Substring(0, time.Length - 2)}{(timeZoneIsNegative ? "-" : "+")}{gmt:00}00",
+                $"20{time.Substring(0, time.Length - 2)}{(timeZoneIsNegative ? "-" : "+")}{offsetMinutes / 60:00}{offsetMinutes % 60:00}",
                 "yyyyMMddHHmmssK",
-                System.Globalization.CultureInfo.CurrentCulture);
+                System.Globalization.CultureInfo.InvariantCulture);
 
             return dateTime;
         }
@@ -91,15 +91,15 @@
                 timeZoneInfo = TimeZoneInfo.Local;
 
             TimeSpan timeZone = timeZoneInfo.BaseUtcOffset;
-            bool timeZoneIsNegative = timeZone.Hours < 0;
-            int timeInQuad = Math.Abs(timeZone.Hours) * 4; // * 60 / 15
+            bool timeZoneIsNegative = timeZone < TimeSpan.Zero;
+            int timeInQuad = (int)Math.Abs(timeZone.TotalMinutes) / 15;
 
             byte[] buffer = new byte[7];
 
-            byte[] buff_time = dateTime.ToString("yyMMddHHmmss").ToDecimalSemiOctets();
+            byte[] buff_time = dateTime.ToString("yyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture).ToDecimalSemiOctets();
             Array.Copy(buff_time, buffer, 6);
 
-            buffer[6] = (byte)Convert.ToInt32(new string(timeInQuad.ToString().Reverse().ToArray()), 16);
+            buffer[6] = (byte)Convert.ToInt32(new string(timeInQuad.ToString("00", System.Globalization.CultureInfo.InvariantCulture).Reverse().ToArray()), 16);
             if (timeZoneIsNegative)
             {
                 buffer[6] = (byte)(buffer[6] | 0b00001000);
