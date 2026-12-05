@@ -15,6 +15,10 @@
         /// </summary>
         Reserved = 0b00000001,
         /// <summary>
+        /// TP-VP field present, enhanced format (7 octets, 3GPP TS 23.040 9.2.3.12.3); same value as <see cref="Reserved"/>
+        /// </summary>
+        Enhanced = 0b00000001,
+        /// <summary>
         /// TP-VP field present and integer represented (relative)
         /// </summary>
         PresentAndIntegerRepresented = 0b00000010,

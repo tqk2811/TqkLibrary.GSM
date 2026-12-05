@@ -85,5 +85,18 @@
                 yield return item;
             }
         }
+
+        /// <summary>
+        /// Reads TP-MR then TP-DA (SMS-SUBMIT)
+        /// </summary>
+        internal static DestinationAddress Parse(Stream rawPdu)
+        {
+            DestinationAddress address = new DestinationAddress();
+            address.MessageReference = (byte)rawPdu.ReadByte();
+            address.AddressLength = (byte)rawPdu.ReadByte();
+            address._ext_ton_npi = (byte)rawPdu.ReadByte();
+            address.Address = rawPdu.Read((address.AddressLength + 1) / 2);
+            return address;
+        }
     }
 }

@@ -45,7 +45,7 @@ namespace TqkLibrary.GSM.PDU
         /// </summary>
         public DataCodingScheme DataCodingScheme { get; private set; }
         /// <summary>
-        /// TP-SCTS or TP-VP with <see cref="ValidityPeriodFormat.PresentAndSemiOctetRepresented"/>
+        /// TP-SCTS (SMS-DELIVER) or the 7-octet TP-VP of SMS-SUBMIT with <see cref="ValidityPeriodFormat.PresentAndSemiOctetRepresented"/> or <see cref="ValidityPeriodFormat.Enhanced"/>
         /// </summary>
         public ServiceCentreTimeStamp ServiceCentreTimeStamp { get; private set; }
         /// <summary>
@@ -90,44 +90,30 @@ namespace TqkLibrary.GSM.PDU
                     {
                         Address = OriginatingAddress.Parse(rawPdu);
 
-                        ProtocalIdentifier = (byte)rawPdu.ReadByte();
-                        DataCodingScheme = (DataCodingScheme)rawPdu.ReadByte();
-
-                        switch (DataCodingScheme.CharacterSet)
-                        {
-                            case CharacterSet.GSM7Bit:
-                                DataDecoder = new SevenBitEncrypt();
-                                break;
-                            case CharacterSet.UCS2:
-                                DataDecoder = new UnicodeEncrypt();
-                                break;
-
-                            default://8bit data or reserved
-                                break;
-                        }
-
+                        ReadPidDcs(rawPdu);
+                        //SMS-DELIVER always carries TP-SCTS (bits 3-4 of the first octet are TP-LP, not TP-VPF)
                         ServiceCentreTimeStamp = new ServiceCentreTimeStamp(rawPdu.Read(7));
-
-
-                        //length of data after decode in byte
-                        //7bit => decode to byte => take DataLength - HeadSize
-                        //unicode/8bit => length = DataLength - HeadSize, string_unicode take 1/2 length
-                        this.UserDataLength = (byte)rawPdu.ReadByte();
-                        int udhi_length = 0;
-                        int data_padding = 0;
-                        if (PduHeader.IsUserDataHeaderIndicator)
+                        ReadUserData(rawPdu);
+                        break;
+                    }
+                case PduType.SmsSubmit:
+                    {
+                        Address = DestinationAddress.Parse(rawPdu);
+                        ReadPidDcs(rawPdu);
+                        switch (PduHeader.ValidityPeriodFormat)
                         {
-                            UserDataHeaderIndicator = UserDataHeaderIndicator.Read(rawPdu);
-                            udhi_length = UserDataHeaderIndicator.GetData().Count();
-                            data_padding = UserDataHeaderIndicator.Padding;
+                            case ValidityPeriodFormat.NotPresent:
+                                break;
+                            case ValidityPeriodFormat.PresentAndIntegerRepresented:
+                                ValidityPeriod = new ValidityPeriod((byte)rawPdu.ReadByte(), this);
+                                break;
+                            case ValidityPeriodFormat.PresentAndSemiOctetRepresented:
+                            case ValidityPeriodFormat.Enhanced:
+                                //absolute (semi-octet time) or enhanced: 7 raw octets kept as-is
+                                ServiceCentreTimeStamp = new ServiceCentreTimeStamp(rawPdu.Read(7));
+                                break;
                         }
-                        int dataLength = DataCodingScheme.CharacterSet switch
-                        {
-                            CharacterSet.GSM7Bit => (int)Math.Ceiling(1.0 * (this.UserDataLength - udhi_length) / 8 * 7 - data_padding),//6.125 -> 7 (padding 0);  118.125 -> 118 (padding 1);
-                            //CharacterSet.UCS2 => this.UserDataLength - udhi_length,
-                            _ => this.UserDataLength - udhi_length
-                        };
-                        Data = rawPdu.Read(dataLength);
+                        ReadUserData(rawPdu);
                         break;
                     }
                 //case PduType.SmsSubmitReport:
@@ -138,6 +124,48 @@ namespace TqkLibrary.GSM.PDU
                 default: throw new NotSupportedException(PduHeader.Type.ToString());
             }
             return this;
+        }
+
+        void ReadPidDcs(Stream rawPdu)
+        {
+            ProtocalIdentifier = (byte)rawPdu.ReadByte();
+            DataCodingScheme = (DataCodingScheme)rawPdu.ReadByte();
+
+            switch (DataCodingScheme.CharacterSet)
+            {
+                case CharacterSet.GSM7Bit:
+                    DataDecoder = new SevenBitEncrypt();
+                    break;
+                case CharacterSet.UCS2:
+                    DataDecoder = new UnicodeEncrypt();
+                    break;
+
+                default://8bit data or reserved
+                    break;
+            }
+        }
+
+        void ReadUserData(Stream rawPdu)
+        {
+            //length of data after decode in byte
+            //7bit => decode to byte => take DataLength - HeadSize
+            //unicode/8bit => length = DataLength - HeadSize, string_unicode take 1/2 length
+            this.UserDataLength = (byte)rawPdu.ReadByte();
+            int udhi_length = 0;
+            int data_padding = 0;
+            if (PduHeader.IsUserDataHeaderIndicator)
+            {
+                UserDataHeaderIndicator = UserDataHeaderIndicator.Read(rawPdu);
+                udhi_length = UserDataHeaderIndicator.GetData().Count();
+                data_padding = UserDataHeaderIndicator.Padding;
+            }
+            int dataLength = DataCodingScheme.CharacterSet switch
+            {
+                CharacterSet.GSM7Bit => (int)Math.Ceiling(1.0 * (this.UserDataLength - udhi_length) / 8 * 7 - data_padding),//6.125 -> 7 (padding 0);  118.125 -> 118 (padding 1);
+                //CharacterSet.UCS2 => this.UserDataLength - udhi_length,
+                _ => this.UserDataLength - udhi_length
+            };
+            Data = rawPdu.Read(dataLength);
         }
 
         public static explicit operator byte[](Pdu pdu) => pdu.GetBytes().ToArray();
@@ -178,27 +206,42 @@ namespace TqkLibrary.GSM.PDU
             yield return ProtocalIdentifier;
             yield return (byte)DataCodingScheme;
 
-            switch (PduHeader.ValidityPeriodFormat)
+            switch (PduHeader.Type)
             {
-                //SMS-SUBMIT with TP-VPF = 00: TP-VP is absent, nothing to write
-                //(SMS-DELIVER also reads 00 in these bits and must still write TP-SCTS below)
-                case ValidityPeriodFormat.NotPresent when PduHeader.Type == PduType.SmsSubmit:
-                    break;
-
-                case ValidityPeriodFormat.NotPresent:
-                case ValidityPeriodFormat.PresentAndSemiOctetRepresented:
+                case PduType.SmsDeliver:
+                    //TP-SCTS is mandatory; bits 3-4 of the first octet are TP-LP here, not TP-VPF
                     if (ServiceCentreTimeStamp is null)
                         throw new InvalidDataException($"{nameof(ServiceCentreTimeStamp)} is null");
                     foreach (var b in ServiceCentreTimeStamp.GetData())
                         yield return b;
                     break;
 
-                case ValidityPeriodFormat.PresentAndIntegerRepresented:
-                    if (ValidityPeriod is null)
-                        throw new InvalidDataException($"{nameof(ValidityPeriod)} is null");
-                    foreach (var b in ValidityPeriod.GetData())
-                        yield return b;
+                case PduType.SmsSubmit:
+                    switch (PduHeader.ValidityPeriodFormat)
+                    {
+                        case ValidityPeriodFormat.NotPresent:
+                            break;
+
+                        case ValidityPeriodFormat.PresentAndIntegerRepresented:
+                            if (ValidityPeriod is null)
+                                throw new InvalidDataException($"{nameof(ValidityPeriod)} is null");
+                            foreach (var b in ValidityPeriod.GetData())
+                                yield return b;
+                            break;
+
+                        case ValidityPeriodFormat.PresentAndSemiOctetRepresented:
+                        case ValidityPeriodFormat.Enhanced:
+                            //7 octets (absolute time or enhanced format), stored in ServiceCentreTimeStamp
+                            if (ServiceCentreTimeStamp is null)
+                                throw new InvalidDataException($"{nameof(ServiceCentreTimeStamp)} is null");
+                            foreach (var b in ServiceCentreTimeStamp.GetData())
+                                yield return b;
+                            break;
+                    }
                     break;
+
+                default:
+                    throw new NotSupportedException(PduHeader.Type.ToString());
             }
 
             yield return UserDataLength;
