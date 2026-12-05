@@ -58,14 +58,14 @@ namespace TqkLibrary.GSM.Extended
                     promptException ??= ex;
                 }
             };
-            MessageFormat? currentMessageFormat = await GsmClient.CMGF().ReadAsync();
+            MessageFormat? currentMessageFormat = await GsmClient.CMGF().ReadAsync(cancellationToken);
             if (currentMessageFormat.HasValue && ForceFormat.HasValue)
             {
-                await GsmClient.CMGF().WriteAsync(ForceFormat.Value);
+                await GsmClient.CMGF().WriteAsync(ForceFormat.Value, cancellationToken);
             }
             try
             {
-                MessageFormat? _currentMessageFormat = await GsmClient.CMGF().ReadAsync();
+                MessageFormat? _currentMessageFormat = await GsmClient.CMGF().ReadAsync(cancellationToken);
                 switch (_currentMessageFormat)
                 {
                     case MessageFormat.PduMode:
@@ -123,7 +123,8 @@ namespace TqkLibrary.GSM.Extended
             {
                 if (currentMessageFormat.HasValue && ForceFormat.HasValue && currentMessageFormat.Value != ForceFormat.Value)
                 {
-                    await GsmClient.CMGF().WriteAsync(currentMessageFormat.Value);
+                    //restore without the caller token: a cancelled send must still put the modem back to its format
+                    await GsmClient.CMGF().WriteAsync(currentMessageFormat.Value, CancellationToken.None);
                 }
             }
         }

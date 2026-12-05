@@ -58,13 +58,6 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vì sao**: tốn CPU/GC vô ích; nên là `static readonly Regex` và dùng `[A-Za-z0-9]`.
 - **Ngày ghi**: 2026-11-30
 
-### [Thấp] CMGS không truyền `cancellationToken` cho các lệnh CMGF
-
-- **Vấn đề**: `GsmClient.CMGF().ReadAsync()`/`WriteAsync(...)` trong CMGS gọi không token, kể cả trong `finally` khôi phục định dạng.
-- **Vị trí**: `TqkLibrary.GSM.Extended/CMGS.cs:48-55`, `:108`.
-- **Vì sao**: người gọi huỷ không dừng được phần chuyển định dạng (mỗi lệnh có thể đợi tới `CommandTimeout` 20 s).
-- **Ngày ghi**: 2026-11-30
-
 ### [Thấp] Project test không build nên CI chỉ build, không chạy test
 
 - **Vấn đề**: `.github/workflows/test.yml` ghi rõ `TqkLibrary.GSM.Test` không biên dịch được trên master (gọi `_ParseLine` chỉ public ở DEBUG), nên CI chỉ chạy `dotnet build`.
