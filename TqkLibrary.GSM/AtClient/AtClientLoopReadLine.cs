@@ -30,13 +30,6 @@ namespace TqkLibrary.GSM.AtClient
         /// <summary>
         /// 
         /// </summary>
-        ~AtClientLoopReadLine()
-        {
-            Dispose(false);
-        }
-        /// <summary>
-        /// 
-        /// </summary>
         public void Dispose()
         {
             Dispose(true);
@@ -44,6 +37,8 @@ namespace TqkLibrary.GSM.AtClient
         }
         void Dispose(bool disposing)
         {
+            //no finalizer: this class holds no unmanaged handle itself, and other managed objects must not be touched from one
+            if (!disposing) return;
             _serialPort.Dispose();
         }
 

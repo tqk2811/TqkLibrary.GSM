@@ -54,13 +54,6 @@ namespace TqkLibrary.GSM
         /// <summary>
         /// 
         /// </summary>
-        ~GsmClient()
-        {
-            Dispose(false);
-        }
-        /// <summary>
-        /// 
-        /// </summary>
         public void Dispose()
         {
             Dispose(true);
@@ -68,6 +61,8 @@ namespace TqkLibrary.GSM
         }
         void Dispose(bool disposing)
         {
+            //no finalizer: this class holds no unmanaged handle itself, and other managed objects must not be touched from one
+            if (!disposing) return;
             atClient.Dispose();
         }
         /// <summary>

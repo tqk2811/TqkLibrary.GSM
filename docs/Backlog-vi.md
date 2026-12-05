@@ -16,11 +16,11 @@ Mục `[Cao]` xếp trước. Xem việc nặng: grep `^### \[Cao\]`.
 - **Vì sao**: toàn bộ việc đọc cổng nằm trong một vòng `ReadData`; modem không gửi dòng dữ liệu, hoặc người dùng quên dispose `DataStream`, là mọi lệnh sau đều timeout.
 - **Ngày ghi**: 2026-11-30
 
-### [Vừa] Finalizer gọi `Dispose` lên object managed khác
+### [Thấp] `GsmClient.Dispose` dispose luôn `IAtClient` do bên ngoài truyền vào
 
-- **Vấn đề**: `~AtClientLoopReadLine()` gọi `Dispose(false)` nhưng `Dispose(bool)` vẫn `_serialPort.Dispose()` bất kể `disposing`; `~GsmClient()` tương tự gọi `atClient.Dispose()`.
-- **Vị trí**: `TqkLibrary.GSM/AtClient/AtClientLoopReadLine.cs:33-48`, `TqkLibrary.GSM/GsmClient.cs:57-72`.
-- **Vì sao**: trong finalizer không được đụng object managed khác (có thể đã finalize trước); `GsmClient` còn dispose `IAtClient` do bên ngoài truyền vào mà không có cờ sở hữu. Nên bỏ finalizer (không giữ handle unmanaged trực tiếp) và chỉ dispose khi `disposing == true`.
+- **Vấn đề**: `GsmClient.Dispose()` gọi `atClient.Dispose()` mà không có cờ sở hữu (finalizer đã bỏ ở nhánh `fix/backlog-bugs`, phần này còn lại).
+- **Vị trí**: `TqkLibrary.GSM/GsmClient.cs` hàm `Dispose(bool)`.
+- **Vì sao**: người gọi muốn dùng lại `IAtClient` sau khi bỏ `GsmClient` thì bị đóng cổng. Sửa cần thêm tham số `leaveOpen`/`ownsAtClient` vào constructor (đổi API công khai) nên chờ user quyết.
 - **Ngày ghi**: 2026-11-30
 
 ### [Vừa] Cache ghép SMS nhiều phần không bao giờ hết hạn và khoá chỉ theo số tham chiếu
