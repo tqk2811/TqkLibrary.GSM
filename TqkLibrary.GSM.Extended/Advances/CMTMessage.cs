@@ -100,6 +100,7 @@ namespace TqkLibrary.GSM.Extended.Advances
                             Message message = new Message(pdu);
                             if (message.IsSplit)
                             {
+                                List<Message> completed = null;
                                 using (await asyncLock.LockAsync().ConfigureAwait(false))
                                 {
                                     IConcatenatedSms concatenatedSms = pdu.UserDataHeaderIndicator.UserData as IConcatenatedSms;
@@ -115,9 +116,12 @@ namespace TqkLibrary.GSM.Extended.Advances
                                     if (parts.Count == concatenatedSms.TotalNumberOfParts)
                                     {
                                         pdu_cache.Remove(key);
-                                        OnSmsReceived?.Invoke(new SmsPdu(parts));
+                                        completed = parts;
                                     }
                                 }
+                                //raise outside the lock: a subscriber that waits for another SMS must not deadlock
+                                if (completed is not null)
+                                    OnSmsReceived?.Invoke(new SmsPdu(completed));
                             }
                             else
                             {
