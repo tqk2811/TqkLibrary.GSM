@@ -134,7 +134,11 @@ namespace TqkLibrary.GSM.Extended.Advances
                             Sms sms = new Sms();
                             sms.From = commandData.Arguments.FirstOrDefault()?.Trim('"');
                             //sms.AlphanumericRepresentation = commandData.Arguments.Skip(1).FirstOrDefault()?.Trim('"');
-                            if (DateTime.TryParse(commandData.Arguments.Skip(2).FirstOrDefault(), out DateTime r)) sms.ArrivalTime = r;
+                            //<scts> is quoted "yy/MM/dd,hh:mm:ss±zz" (3GPP TS 27.005); timezone part is ignored
+                            string scts = commandData.Arguments.Skip(2).FirstOrDefault()?.Trim().Trim('"');
+                            if (scts?.Length >= 17 &&
+                                DateTime.TryParseExact(scts.Substring(0, 17), "yy/MM/dd,HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime r))
+                                sms.ArrivalTime = r;
                             sms.Message = commandData.Data;
                             OnSmsReceived?.Invoke(sms);
                         }
